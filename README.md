@@ -13,3 +13,5 @@ python3 build.py
 ```
 
 The build also copies the page into `../abhishek-ai/public/whodoku/`. Commit and push both repos to publish.
+
+`python3 card.py` redraws `card.png`, the picture that shows up when someone shares the link.
