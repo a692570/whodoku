@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Last Square</title>
+<title>Whodoku</title>
 <meta name="description" content="80 murder mystery logic puzzles. Work out where everyone stood and name the killer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;800&display=swap">
@@ -147,6 +147,9 @@ h1 button{display:flex;align-items:center;gap:inherit;font-weight:inherit;text-t
 .resume small{display:block;color:var(--muted);font-size:12px}
 .resume strong{display:block;font-size:18px;font-weight:800;margin:2px 0 12px;text-wrap:balance}
 .resume .btn{padding:10px 22px}
+.request{margin:22px 0 0;text-align:center}
+.request .btn{display:inline-block;text-decoration:none;color:inherit}
+.request p{margin:8px 0 0;font-size:12px;color:var(--muted)}
 .menu{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 0}
 .confirm{margin-top:14px;border:2px solid var(--bad);border-radius:4px;background:var(--card);padding:12px;text-align:center}
 .confirm p{margin:0 0 10px}
@@ -200,7 +203,7 @@ h1 button{display:flex;align-items:center;gap:inherit;font-weight:inherit;text-t
 <body>
 <section class="home" id="home" hidden></section>
 <header id="top" hidden>
-  <h1><button type="button" data-act="home" aria-label="Last Square, go to the home screen"><i aria-hidden="true"></i>Last Square</button></h1>
+  <h1><button type="button" data-act="home" aria-label="Whodoku, go to the home screen"><i aria-hidden="true"></i>Whodoku</button></h1>
   <button class="btn" data-act="home">Home</button>
   <button class="btn" id="btnCases">Cases</button>
   <button class="btn" id="btnHelp">How to play</button>
@@ -1127,12 +1130,18 @@ function mini(q){
   }
   return `<svg viewBox="-1 -1 ${n*u+2} ${n*u+2}" aria-hidden="true">${fill}<path d="${walls}" stroke="var(--wall)" stroke-width="1.6" stroke-linecap="square" fill="none"/></svg>`;
 }
+// a ready-to-send email: nothing for the player to fill in
+const CONTACT='purdue.abhishek@gmail.com';
+function requestLink(solved){
+  const body=`Hi Abhishek,\n\nI've been playing Whodoku and I'd like more cases. I've solved ${solved} of ${CASES.length} so far.\n\nThanks!`;
+  return 'mailto:'+CONTACT+'?subject='+encodeURIComponent('More Whodoku cases, please')+'&body='+encodeURIComponent(body);
+}
 function home(confirming){
   screen='home'; save();
   $('game').hidden=true; $('top').hidden=true; $('home').hidden=false;
   const going=hasProgress(), i=going?resumeAt():0, q=CASES[i];
   const solved=Object.values(store.cases).filter(s=>s.solved).length;
-  $('home').innerHTML=`<h1><i aria-hidden="true"></i>Last Square</h1>
+  $('home').innerHTML=`<h1><i aria-hidden="true"></i>Whodoku</h1>
   <p class="premise">Eighty murder cases. Work out where everyone stood and name the killer.</p>
   <div class="resume">${mini(q)}<div>
     <small>Case ${i+1} of ${CASES.length}, ${TIERS[Math.floor(i/16)]}</small>
@@ -1150,7 +1159,8 @@ function home(confirming){
     const n=CASES[k*16].n;
     return `<li><b>${t}</b><em>${n} × ${n}</em><span class="pips">${pips}</span><span>${done}/16</span></li>`;
   }).join('')}</ul>
-  <p class="total"><span class="stars">★</span> ${Object.values(store.cases).reduce((a,s)=>a+(s.best||0),0)} of ${CASES.length*3} stars</p>`;
+  <p class="total"><span class="stars">★</span> ${Object.values(store.cases).reduce((a,s)=>a+(s.best||0),0)} of ${CASES.length*3} stars</p>
+  <div class="request"><a class="btn" href="${requestLink(solved)}">Request more cases</a><p>Opens an email to ${CONTACT}</p></div>`;
   window.scrollTo(0,0);
 }
 function newGame(){ store={cur:0,cases:{},learned:store.learned,guideOff:store.learned}; openCase(0); }
