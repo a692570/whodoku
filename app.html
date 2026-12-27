@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last Square</title>
+<meta name="description" content="80 murder mystery logic puzzles. Work out where everyone stood and name the killer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;800&display=swap">
+<style>
+/* sand case file, ink floor plan, terracotta marks. Board first, clues beside it. */
+:root{
+  --paper:#ede3d1; --card:#f8f2e5; --ink:#2a231e; --muted:#6b5e52; --line:#2a231e26;
+  --accent:#a8462e; --accent-ink:#fff6ea; --good:#3f6f47; --bad:#b0261c; --tag:#e8c25c;
+  --wall:#2a231e; --glass:#4f8fa8;
+  --r0:#e6d0ab; --r1:#c9d4ba; --r2:#dec0ae; --r3:#c0d1d5; --r4:#e9c49c; --r5:#d5cea6; --r6:#c6d5c9;
+  --wood:#946240; --wood2:#b98a5e; --leaf:#4d7747; --pot:#a9573b; --cloth:#b96b4e; --linen:#f6eedd; --steel:#4e5a60;
+  --font:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#1b1815; --card:#25201c; --ink:#efe5d3; --muted:#a99b8a; --line:#efe5d324;
+    --accent:#e0805f; --accent-ink:#22140e; --good:#8fc496; --bad:#ff7d6e; --tag:#d9b14a;
+    --wall:#d8ccb8; --glass:#7cc0d8;
+    --r0:#453a29; --r1:#324030; --r2:#48352e; --r3:#2b3c41; --r4:#4b3521; --r5:#403d24; --r6:#2e4038;
+    --wood:#b98458; --wood2:#d3a676; --leaf:#7fae72; --pot:#c97658; --cloth:#d08466; --linen:#d9cfbd; --steel:#9aaab2;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#1b1815; --card:#25201c; --ink:#efe5d3; --muted:#a99b8a; --line:#efe5d324;
+  --accent:#e0805f; --accent-ink:#22140e; --good:#8fc496; --bad:#ff7d6e; --tag:#d9b14a;
+  --wall:#d8ccb8; --glass:#7cc0d8;
+  --r0:#453a29; --r1:#324030; --r2:#48352e; --r3:#2b3c41; --r4:#4b3521; --r5:#403d24; --r6:#2e4038;
+  --wood:#b98458; --wood2:#d3a676; --leaf:#7fae72; --pot:#c97658; --cloth:#d08466; --linen:#d9cfbd; --steel:#9aaab2;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.btn{border:1.5px solid var(--ink);border-radius:3px;padding:7px 12px;background:var(--card);font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--paper)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:default}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1180px;margin:0 auto;padding:14px 16px 6px}
+h1{font-size:22px;font-weight:800;margin:0;letter-spacing:-.02em;text-transform:uppercase;display:flex;align-items:center;gap:9px;margin-right:auto}
+h1 i{width:18px;height:18px;background:var(--accent);outline:2px solid var(--ink);outline-offset:2px;display:inline-block}
+main{max-width:1180px;margin:0 auto;padding:6px 16px 40px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:22px;align-items:start}
+.casehead{grid-column:1/-1;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:10px}
+.casehead h2{margin:0;font-size:20px;font-weight:600;text-wrap:balance}
+.casehead p{margin:2px 0 0;color:var(--muted)}
+.casehead .meta{margin-left:auto;display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
+.casehead .meta span{padding:0 6px}
+.boardcol{min-width:0;position:sticky;top:8px}
+.boardwrap{max-width:min(100%,calc(100vh - 250px));min-width:min(100%,440px);margin:0 auto}
+.frame{display:grid;grid-template-columns:18px minmax(0,1fr);grid-template-rows:18px auto}
+.colnums,.rownums{display:grid;color:var(--muted);font-size:11px;text-align:center;align-items:center}
+.colnums{grid-column:2;grid-template-columns:repeat(var(--n),1fr)}
+.rownums{grid-template-rows:repeat(var(--n),1fr)}
+.board{position:relative;aspect-ratio:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:repeat(var(--n),minmax(0,1fr));container-type:inline-size;user-select:none;-webkit-user-select:none}
+.cell{position:relative;min-width:0;min-height:0;box-shadow:inset 0 0 0 .5px var(--line);touch-action:manipulation}
+.cell.void{visibility:hidden}
+.cell>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cell .walls{position:absolute;inset:0;pointer-events:none;border:0 solid var(--wall);z-index:2}
+.cell .win{position:absolute;background:var(--card);border:2px solid var(--glass);z-index:3;pointer-events:none}
+.win.t,.win.b{left:18%;right:18%;height:7px}.win.l,.win.r{top:18%;bottom:18%;width:7px}
+.win.t{top:-2px}.win.b{bottom:-2px}.win.l{left:-2px}.win.r{right:-2px}
+.cell.lined::after{content:"";position:absolute;inset:0;background:var(--ink);opacity:.09;pointer-events:none}
+.cell .x{z-index:4;padding:26%;stroke:var(--ink);opacity:.75}
+.cell .who{position:absolute;inset:8%;z-index:5;border-radius:3px;overflow:hidden;border:2px solid var(--ink);background:var(--card);pointer-events:none}
+.cell .who svg{width:100%;height:100%;display:block}
+.cell .who b{position:absolute;right:0;bottom:0;background:var(--ink);color:var(--paper);font-size:max(9px,2cqw);line-height:1.15;padding:0 3px}
+.cell .who.clash,.cell .who.wrong{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad)}
+.cell .notes{position:absolute;inset:2px;z-index:4;display:flex;flex-wrap:wrap;align-content:flex-start;gap:0 2px;font-size:max(8px,1.9cqw);font-weight:800;line-height:1.1;pointer-events:none}
+.cell .notes span{background:var(--card);padding:0 1px;border-radius:2px}
+.cell.hint{outline:3px solid var(--accent);outline-offset:-3px;z-index:6}
+.cell.hint::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent 0 5px,var(--tag) 5px 8px);opacity:.7;pointer-events:none;z-index:1}
+.cell.scene{box-shadow:inset 0 0 0 100px color-mix(in srgb,var(--accent) 28%,transparent)}
+.cell.cursor{outline:3px dashed var(--ink);outline-offset:-4px}
+.roomlabel{position:absolute;transform:translate(-50%,-100%);font-size:max(8.5px,1.75cqw);font-weight:600;text-transform:uppercase;letter-spacing:.04em;background:var(--card);border:1px solid var(--wall);border-radius:20px;padding:0 6px;white-space:nowrap;pointer-events:none;z-index:4;opacity:.92}
+.tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;margin-top:12px;color:var(--muted);font-size:12px}
+.legend .grp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.legend b{color:var(--ink);font-weight:600}
+.legend span{display:inline-flex;align-items:center;gap:3px}
+.legend svg{width:22px;height:22px}
+.say{margin-top:12px;border:1.5px solid var(--ink);border-radius:3px;background:var(--card);padding:10px 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.say p{margin:0;flex:1 1 240px}
+.say.hintbox{border-color:var(--accent);border-width:2px}
+.say.err{border-color:var(--bad);color:var(--bad)}
+.side{min-width:0}
+.suspects{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.card{width:100%;text-align:left;display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:7px;border:1.5px solid var(--line);border-radius:4px;background:var(--card);align-items:center}
+.card .face{width:52px;height:52px;border-radius:3px;overflow:hidden;border:1.5px solid var(--ink)}
+.card .face svg{width:100%;height:100%;display:block}
+.card strong{font-weight:800}
+.card .clue{display:block;font-size:13px}
+.card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.card.placed{opacity:.62}
+.card.placed[aria-pressed="true"]{opacity:1}
+.card .where{color:var(--good);font-size:11px;font-weight:600;margin-left:6px}
+.card.victim{border-style:dashed;border-color:var(--ink);cursor:default}
+.newclue{grid-column:1/-1;margin:0;padding:8px 12px;border:2px solid var(--tag);border-radius:3px;background:var(--card)}
+.newclue[hidden]{display:none}
+.say.coach{border:2px solid var(--accent)}
+.cell.fits{outline:2px dashed var(--ink);outline-offset:-5px;z-index:6}
+.cell.hint.fits{outline:3px solid var(--accent);outline-offset:-3px}
+.globals{margin:10px 0 0;padding:9px 12px;list-style:none;border-left:4px solid var(--tag);background:var(--card)}
+.globals li+li{margin-top:4px}
+.picker{display:none}
+dialog{border:2px solid var(--ink);border-radius:5px;background:var(--paper);color:var(--ink);font:inherit;padding:0;width:min(640px,calc(100vw - 24px));max-height:min(86vh,760px)}
+dialog::backdrop{background:#0009}
+.dlg{padding:18px}
+.dlg header{padding:0 0 12px;margin:0}
+.dlg h2{margin:0;font-size:18px;margin-right:auto}
+.dlg h3{font-size:14px;margin:18px 0 8px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:4px}
+.caselist{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+.caselist button{aspect-ratio:1;border:1.5px solid var(--line);border-radius:3px;background:var(--card);font-weight:600;font-variant-numeric:tabular-nums;position:relative}
+.caselist button.done{background:var(--good);border-color:var(--good);color:var(--paper)}
+.caselist button.started{border-color:var(--accent);border-width:2px}
+.caselist button[aria-current="true"]{outline:3px solid var(--ink);outline-offset:1px}
+.dlg dl{display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;margin:8px 0 0}
+.dlg dt{font-weight:800}.dlg dd{margin:0}
+.dlg ol{padding-left:20px;margin:0}.dlg li{margin-bottom:6px}
+.accuse{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:12px}
+.accuse button{border:1.5px solid var(--line);background:var(--card);border-radius:4px;padding:6px;font-weight:600}
+.accuse button:hover{border-color:var(--accent)}
+.accuse svg{width:100%;aspect-ratio:1;display:block;border-radius:3px;margin-bottom:4px}
+.accuse button:disabled{opacity:.35}
+.stamp{display:inline-block;border:4px double var(--accent);color:var(--accent);font-weight:800;font-size:28px;text-transform:uppercase;padding:4px 16px;transform:rotate(-5deg);animation:stamp .35s ease-out}
+@keyframes stamp{from{transform:rotate(-5deg) scale(2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.stamp{animation:none}}
+main[hidden],header[hidden],.home[hidden],.casehead .meta[hidden],.tools[hidden]{display:none}
+h1 button{display:flex;align-items:center;gap:inherit;font-weight:inherit;text-transform:inherit;letter-spacing:inherit}
+.casehead .case-text{flex:1 1 420px;min-width:0}
+.casehead p.story{margin:6px 0 0;color:var(--ink);max-width:72ch;font-size:13.5px;line-height:1.6;text-wrap:pretty}
+.ending{line-height:1.6}
+.home{max-width:680px;margin:0 auto;padding:36px 16px 48px}
+.home h1{font-size:clamp(30px,9vw,52px);justify-content:center;margin:0;gap:16px}
+.home h1 i{width:.62em;height:.62em;outline-width:3px;outline-offset:3px}
+.home .premise{text-align:center;margin:14px auto 26px;max-width:46ch;color:var(--muted)}
+.resume{display:grid;grid-template-columns:148px minmax(0,1fr);gap:16px;align-items:center;border:2px solid var(--ink);border-radius:5px;background:var(--card);padding:14px}
+.resume svg{width:100%;aspect-ratio:1;display:block}
+.resume small{display:block;color:var(--muted);font-size:12px}
+.resume strong{display:block;font-size:18px;font-weight:800;margin:2px 0 12px;text-wrap:balance}
+.resume .btn{padding:10px 22px}
+.menu{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 0}
+.confirm{margin-top:14px;border:2px solid var(--bad);border-radius:4px;background:var(--card);padding:12px;text-align:center}
+.confirm p{margin:0 0 10px}
+.ladder{list-style:none;margin:28px 0 0;padding:0;border-top:2px solid var(--ink)}
+.ladder li{display:grid;grid-template-columns:110px 56px minmax(0,1fr) 44px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.ladder b{font-weight:600}
+.ladder em{font-style:normal;color:var(--muted);font-size:12px}
+.ladder .pips{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+.ladder .pips i{aspect-ratio:1;border:1.5px solid var(--line);border-radius:2px}
+.ladder .pips i.on{background:var(--accent);border-color:var(--accent)}
+.ladder span:last-child{text-align:right;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+@media (max-width:480px){
+  .resume{grid-template-columns:104px minmax(0,1fr);gap:12px;padding:10px}
+  .resume strong{font-size:15px;margin-bottom:8px}
+  .ladder li{grid-template-columns:96px minmax(0,1fr) 36px;gap:8px}
+  .ladder em{display:none}
+}
+.stars{color:var(--accent);letter-spacing:2px}
+.stars.big{font-size:34px;display:block;margin:10px 0 2px}
+.caselist button small{display:block;font-size:8px;line-height:1;letter-spacing:0;color:inherit}
+.total{margin:8px 0 0;text-align:right;color:var(--muted);font-size:12px}
+.rules{list-style:none;margin:0;padding:0;counter-reset:r}
+.rules li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);margin:0}
+.rules li>svg{width:96px;height:96px;display:block}
+.rules b{display:block;font-weight:800;margin-bottom:2px}
+.icons{display:flex;flex-wrap:wrap;gap:2px}.icons svg{width:46px;height:46px}
+@media (max-width:480px){.rules li{grid-template-columns:72px minmax(0,1fr);gap:10px}.rules li>svg{width:72px;height:72px}.icons svg{width:34px;height:34px}}
+@media (max-width:900px){
+  main{grid-template-columns:minmax(0,1fr);gap:14px}
+  .boardcol{position:static}
+  .boardwrap{max-width:620px;min-width:0}
+  .picker{display:flex;gap:6px;overflow-x:auto;margin:12px 0 0;padding:3px}
+  .picker button{flex:0 0 46px;height:46px;border-radius:4px;overflow:hidden;border:1.5px solid var(--ink);position:relative}
+  .picker svg{width:100%;height:100%;display:block}
+  .picker b{position:absolute;right:0;bottom:0;background:var(--ink);color:var(--paper);font-size:10px;padding:0 3px}
+  .picker button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--accent);border-color:var(--accent)}
+  .picker button.placed{opacity:.45}
+  .picked{margin:6px 0 0;min-height:3em;font-size:13px}
+}
+@media (min-width:901px){.picked{display:none}}
+@media (max-width:460px){
+  .casehead p.story{font-size:12.5px;line-height:1.5}
+  header{gap:6px}
+  header h1{font-size:17px;gap:7px}
+  header h1 i{width:13px;height:13px}
+  header .btn{padding:6px 8px;font-size:12px}
+  main,header{padding-left:10px;padding-right:10px}
+}
+</style>
+</head>
+<body>
+<section class="home" id="home" hidden></section>
+<header id="top" hidden>
+  <h1><button type="button" data-act="home" aria-label="Last Square, go to the home screen"><i aria-hidden="true"></i>Last Square</button></h1>
+  <button class="btn" data-act="home">Home</button>
+  <button class="btn" id="btnCases">Cases</button>
+  <button class="btn" id="btnHelp">How to play</button>
+</header>
+<main id="game" hidden>
+  <section class="casehead">
+    <div class="case-text">
+      <h2 id="title"></h2>
+      <p class="story" id="story"></p>
+    </div>
+    <div class="meta">
+      <span id="clock">0:00</span>
+      <button class="btn" id="btnPrev" aria-label="Previous case">&#8592;</button>
+      <button class="btn" id="btnNext" aria-label="Next case">&#8594;</button>
+    </div>
+  </section>
+  <p class="newclue" id="newclue" hidden></p>
+  <div class="boardcol">
+    <div class="boardwrap">
+      <div class="frame">
+        <div></div><div class="colnums" id="colnums"></div>
+        <div class="rownums" id="rownums"></div>
+        <div class="board" id="board"></div>
+      </div>
+      <div class="picker" id="picker"></div>
+      <p class="picked" id="picked"></p>
+      <div id="say" aria-live="polite"></div>
+      <div class="tools" id="tools">
+        <button class="btn" id="mPlace" aria-pressed="true">Place</button>
+        <button class="btn" id="mCross" aria-pressed="false">Cross out</button>
+        <button class="btn" id="mNote" aria-pressed="false">Pencil</button>
+        <button class="btn" id="btnUndo">Undo</button>
+        <button class="btn" id="btnClear">Clear</button>
+        <button class="btn primary" id="btnHint">Hint</button>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </div>
+  <aside class="side">
+    <ul class="suspects" id="suspects"></ul>
+    <ul class="globals" id="globals"></ul>
+  </aside>
+</main>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script>
+/*ENGINE*/
+</script>
+<script>
+const CASES = /*CASES*/;
+</script>
+<script>
+(function(){
+'use strict';
+const E = window.Engine;
+const $ = id => document.getElementById(id);
+const KEY = 'lastsquare.v1';
+const SKIN = ['#f1d0b0','#dfae85','#c38a62','#9b6745','#6f4730'];
+const HAIRC = ['#2b1d16','#5a3b24','#9a5b2c','#d2a54e','#b8b2aa','#8d3b22'];
+const SHIRT = ['#a8462e','#3f6f47','#3d6b80','#c08a2b','#7a4a35','#5c6b3c','#b25d6a','#44525a'];
+const BACK = ['#e9d3a8','#c6d6bb','#bfd3da','#e6c0a8','#d8d0b0','#c9d9cf','#ead9c0','#dcc2b0'];
+const OBJ = {chair:'chair',bed:'bed',rug:'rug',table:'table',plant:'plant',tv:'TV',shelf:'shelf',crate:'crate'};
+
+// ---------- drawing ----------
+function face(p, victim){
+  const s=SKIN[p.skin], h=HAIRC[p.hc], t=SHIRT[p.shirt];
+  let back='', front='';
+  switch(p.hair){
+    case 'crop': front=`<path d="M11 17c0-12 18-12 18 0-3-4-6-4-9-4s-6 0-9 4z" fill="${h}"/>`;break;
+    case 'bob': back=`<path d="M8 30V17C8 2 32 2 32 17v13z" fill="${h}"/>`;front=`<path d="M11 18c1-10 17-10 18 0-4-3-13-3-18 0z" fill="${h}"/>`;break;
+    case 'long': back=`<path d="M8 40V17C8 2 32 2 32 17v23z" fill="${h}"/>`;front=`<path d="M11 19c0-13 18-13 18 0-2-7-7-8-9-8s-7 1-9 8z" fill="${h}"/>`;break;
+    case 'bun': back=`<circle cx="20" cy="6" r="5" fill="${h}"/>`;front=`<path d="M11 18c0-13 18-13 18 0-4-6-14-6-18 0z" fill="${h}"/>`;break;
+    case 'curly': back=`<g fill="${h}"><circle cx="11" cy="14" r="5"/><circle cx="16" cy="9" r="6"/><circle cx="24" cy="9" r="6"/><circle cx="29" cy="14" r="5"/><circle cx="11" cy="21" r="4"/><circle cx="29" cy="21" r="4"/></g>`;front=`<path d="M11 16c2-7 16-7 18 0-5-2-13-2-18 0z" fill="${h}"/>`;break;
+    case 'bald': break;
+    case 'side': front=`<path d="M11 19c-1-14 19-14 18-1-6 0-10-3-12-6-1 3-3 5-6 7z" fill="${h}"/>`;break;
+    case 'tail': back=`<path d="M28 11c10 3 7 17 3 22-1-8-4-12-7-15z" fill="${h}"/>`;front=`<path d="M11 18c0-13 18-13 18 0-4-5-14-5-18 0z" fill="${h}"/>`;break;
+  }
+  let o=`<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="${BACK[p.shirt]}"/>${back}<path d="M5 40c0-13 30-13 30 0z" fill="${t}"/><rect x="17" y="24" width="6" height="7" fill="${s}"/><ellipse cx="20" cy="19" rx="9" ry="10" fill="${s}"/>`;
+  if(p.beard) o+=`<path d="M11.5 21c0 14 17 14 17 0-3 4-5 2-8.500 2s-5.500 2-8.500-2z" fill="${h}"/>`;
+  o+=front;
+  o+=`<g fill="#2a1d16"><circle cx="16.5" cy="19" r="1.1"/><circle cx="23.500" cy="19" r="1.1"/></g>`;
+  if(p.glasses) o+=`<g fill="none" stroke="#1c1612" stroke-width="1.3"><circle cx="16" cy="19" r="3.600"/><circle cx="24" cy="19" r="3.600"/><path d="M19.600 19h.8"/></g>`;
+  if(p.hat) o+=`<g fill="#2f2a26"><path d="M12 12c0-11 16-11 16 0z"/><rect x="7" y="11" width="26" height="3" rx="1.500"/></g>`;
+  if(victim) o+=`<path d="M7 7l26 26M33 7L7 33" stroke="#b0261c" stroke-width="3" stroke-linecap="round" opacity=".85"/>`;
+  return o+'</svg>';
+}
+
+// join: which sides continue into the same object
+function objSvg(o, j){
+  j=j||{};
+  const L=j.l?-4:5, R=j.r?44:35, T=j.t?-4:5, B=j.b?44:35;
+  let g='';
+  switch(o){
+    case 'rug': g=`<rect x="${L}" y="${T}" width="${R-L}" height="${B-T}" rx="2" fill="var(--tag)" opacity=".75"/><rect x="${L+3}" y="${T+3}" width="${R-L-6}" height="${B-T-6}" fill="none" stroke="var(--cloth)" stroke-width="1.200" stroke-dasharray="3 2"/>`;break;
+    case 'bed': g=`<rect x="${L}" y="${T}" width="${R-L}" height="${B-T}" rx="3" fill="var(--cloth)" stroke="var(--wood)" stroke-width="2"/>`+((!j.t&&!j.l)?`<rect x="9" y="9" width="${j.r?11:22}" height="${j.r?22:9}" rx="3" fill="var(--linen)"/>`:'');break;
+    case 'table': g=`<rect x="${L}" y="${j.t?-4:8}" width="${R-L}" height="${(j.b?44:32)-(j.t?-4:8)}" rx="2" fill="var(--wood2)" stroke="var(--wood)" stroke-width="2.500"/>`+(j.b?'':`<path d="M${j.l?0:9} 33v5M${j.r?40:31} 33v5" stroke="var(--wood)" stroke-width="3"/>`)+``;break;
+    case 'chair': g=`<g fill="var(--steel)"><rect x="10" y="7" width="20" height="15" rx="6"/><rect x="6" y="18" width="7" height="14" rx="3"/><rect x="27" y="18" width="7" height="14" rx="3"/></g><rect x="12" y="21" width="16" height="11" rx="3" fill="var(--linen)"/>`;break;
+    case 'plant': g=`<g fill="var(--leaf)"><path d="M20 25C8 22 6 12 9 9c8 2 11 8 11 16z"/><path d="M20 25c12-3 14-13 11-16-8 2-11 8-11 16z"/><path d="M20 24c-6-8-4-17 0-20 4 3 6 12 0 20z"/></g><path d="M13 25h14l-3 11h-8z" fill="var(--pot)"/>`;break;
+    case 'tv': g=`<rect x="6" y="9" width="28" height="19" rx="2" fill="var(--steel)"/><rect x="9" y="12" width="22" height="13" fill="var(--linen)"/><path d="M14 33h12M20 28v5" stroke="var(--steel)" stroke-width="2.500"/>`;break;
+    case 'shelf': g=`<rect x="6" y="5" width="28" height="30" rx="1.500" fill="var(--wood)"/><path d="M9 19h22M9 31h22" stroke="var(--wood2)" stroke-width="2"/><g fill="var(--linen)"><rect x="10" y="9" width="3" height="9"/><rect x="14" y="11" width="3" height="7"/><rect x="22" y="8" width="3" height="10"/><rect x="12" y="22" width="3" height="8"/><rect x="20" y="23" width="3" height="7"/><rect x="26" y="21" width="3" height="9"/></g>`;break;
+    case 'crate': g=`<rect x="7" y="7" width="26" height="26" fill="var(--wood2)" stroke="var(--wood)" stroke-width="3"/><path d="M9 9l22 22M31 9L9 31" stroke="var(--wood)" stroke-width="2.500"/>`;break;
+  }
+  return `<svg viewBox="0 0 40 40" preserveAspectRatio="none" aria-hidden="true">${g}</svg>`;
+}
+
+// ---------- clue wording ----------
+const bare = r => /(one|two|three| [ABC])$/.test(r);
+const roomPhrase = (c,r) => { const n=c.roomNames[r]; return bare(n)?n:n==='Reception'?'reception':'the '+n.toLowerCase(); };
+const prep = n => /^(porch|deck|jetty|green|stair|terrace|veranda|landing|lawn|quay|promenade|bridge|slipway|lot|plots|path|stage|sound stage|trading floor|shop floor|malt floor|stall row)$/i.test(n)?'on':/^(gate|counter|reception)$/i.test(n)?'at':'in';
+const inRoom = (c,r) => prep(c.roomNames[r])+' '+roomPhrase(c,r);
+const killerOf = c => c.solution.findIndex((v,p)=>p<c.n-1&&c.rooms[v]===c.rooms[c.solution[c.n-1]]);
+function tell(c,text){
+  const room=c.rooms[c.solution[c.n-1]];
+  return text.replace(/\{v\}/g,c.people[c.n-1].name).replace(/\{k\}/g,()=>c.people[killerOf(c)].name)
+    .replace(/\bin \{room\}/g,()=>inRoom(c,room)).replace(/\{room\}/g,()=>roomPhrase(c,room));
+}
+const list = a => a.length<2?a[0]:a.slice(0,-1).join(', ')+' or '+a[a.length-1];
+const plural = (k,w) => k+' '+w+(k===1?'':'s');
+function atomText(c,a){
+  const nm=q=>c.people[q].name;
+  switch(a.t){
+    case 'on': return a.o==='chair'?'was sitting in a chair':a.o==='bed'?'was on a bed':'was on a rug';
+    case 'near': return 'was next to a '+OBJ[a.o];
+    case 'notNear': return 'was not next to a '+list(a.os.map(o=>OBJ[o]));
+    case 'in': return 'was '+inRoom(c,a.r);
+    case 'inAny': return 'was '+(new Set(a.rs.map(r=>prep(c.roomNames[r]))).size===1?prep(c.roomNames[a.rs[0]])+' '+list(a.rs.map(r=>roomPhrase(c,r))):list(a.rs.map(r=>inRoom(c,r))));
+    case 'window': return 'was at a window';
+    case 'corner': return 'was in a corner of a room';
+    case 'noWall': return 'was not touching any wall';
+    case 'col': return 'was in column '+(a.c+1);
+    case 'row': return 'was in row '+(a.r+1);
+    case 'sameRowAs': return 'was in the same row and room as a '+OBJ[a.o];
+    case 'sameColAs': return 'was in the same column and room as a '+OBJ[a.o];
+    case 'above': return 'was in a higher row than '+nm(a.q);
+    case 'below': return 'was in a lower row than '+nm(a.q);
+    case 'leftOf': return 'was somewhere left of '+nm(a.q);
+    case 'rightOf': return 'was somewhere right of '+nm(a.q);
+    case 'rowsAbove': return 'was exactly '+plural(a.k,'row')+' above '+nm(a.q);
+    case 'rowsBelow': return 'was exactly '+plural(a.k,'row')+' below '+nm(a.q);
+    case 'colsLeft': return 'was exactly '+plural(a.k,'column')+' left of '+nm(a.q);
+    case 'colsRight': return 'was exactly '+plural(a.k,'column')+' right of '+nm(a.q);
+    case 'sameRoom': return 'was in the same room as '+nm(a.q);
+    case 'nw': return 'was north-west of '+nm(a.q);
+    case 'ne': return 'was north-east of '+nm(a.q);
+    case 'sw': return 'was south-west of '+nm(a.q);
+    case 'se': return 'was south-east of '+nm(a.q);
+    case 'alone': return 'was alone in a room';
+    case 'aloneWith': return 'was alone with '+nm(a.q);
+    case 'company': return 'shared a room with exactly '+a.k+' other people';
+    case 'roomHas': return 'shared a room with someone '+(a.attr==='glasses'?'wearing glasses':a.attr==='hat'?'wearing a hat':'with a beard');
+    case 'onlyOn': return a.o==='chair'?'was the only person sitting in a chair':'was the only person on a '+OBJ[a.o];
+    case 'onlyNear': return 'was the only person next to a '+OBJ[a.o];
+  }
+  return '';
+}
+function clueText(c,p){
+  const s=c.clues[p].map((a,i)=>i?atomText(c,a).replace(/^was /,''):atomText(c,a)).join(', and ');
+  return s.charAt(0).toUpperCase()+s.slice(1)+'.';
+}
+function globalText(g){
+  if(g.t==='noneEmpty') return 'No room was empty.';
+  if(g.t==='emptyRooms') return g.k===1?'Exactly 1 room was empty.':'Exactly '+g.k+' rooms were empty.';
+  const what=g.o==='chair'?'sitting in a chair':'on a '+g.o;
+  return g.k===1?'Exactly 1 person was '+what+'.':'Exactly '+g.k+' people were '+what+'.';
+}
+
+// ---------- tutorial case ----------
+const TUTORIAL={
+  tutorial:true, sig:'tutorial', n:4, title:'Practice case',
+  rooms:[0,0,1,1, 0,0,1,1, 2,2,1,1, 2,2,1,1], roomNames:['Kitchen','Study','Hall'],
+  objects:[null,'chair','table',null, null,null,null,null, null,null,null,null, 'plant',null,null,null],
+  windows:[[3,'r'],[7,'r'],[0,'t'],[11,'b']].slice(0,2),
+  people:[{name:'Ada',skin:1,hair:'bun',hc:0,shirt:0},{name:'Cal',skin:0,hair:'side',hc:3,shirt:1},{name:'Bea',skin:3,hair:'long',hc:1,shirt:2,glasses:true},{name:'Vic',skin:0,hair:'crop',hc:4,shirt:7}],
+  clues:[[{t:'on',o:'chair'}],[{t:'near',o:'plant'}],[{t:'window'}],[]], globals:[], solution:[1,8,7,14],
+  story:'{v} is dead and three people were in the house. Work out where each of them stood, and you will know who was alone with {v}.',
+  ending:'That is the whole game. Every case works the same way, on a bigger floor plan with harder clues.',
+  steps:[
+    {p:0,cell:1,fits:[1],text:'Every suspect has a clue, and every clue is true. <strong>Ada was sitting in a chair</strong>, and there is only one. Tap it.'},
+    {p:1,cell:8,fits:[8,13],text:'Ada’s row and column are now shaded, because only one person can be in each. <strong>Cal was next to a plant</strong>: up, down, left or right of it. Two squares qualify (dashed) and one is in Ada’s column. Tap the other.'},
+    {p:2,cell:7,fits:[3,7],text:'<strong>Bea was at a window</strong>, the blue marks on the outer wall. There are two, and the top one is in Ada’s row. Tap the other.'},
+  ]
+};
+
+// ---------- saved state ----------
+let store={cur:0,cases:{}};
+function load(d){
+  if(!d||!d.cases) return;
+  const keep={};
+  for(const k in d.cases) if(CASES[k]&&d.cases[k].sig===CASES[k].sig) keep[k]=d.cases[k];
+  store={cur:Math.min(Math.max(d.cur|0,0),CASES.length-1),cases:keep,guideOff:!!d.guideOff,learned:!!d.learned};
+}
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(store)); }catch(e){} }
+const fresh=c=>({sig:c.sig,pos:Array(c.n).fill(-1),crosses:{},notes:{},elim:{},time:0,hints:0,solved:0,done:false,wrong:0,best:0});
+let c, st, sel=0, mode='place', history=[], hint=null, message=null, cursor=-1;
+
+function openCase(i){
+  store.cur=(i+CASES.length)%CASES.length;
+  c=CASES[store.cur];
+  st=store.cases[store.cur]||fresh(c);
+  if(st.sig!==c.sig) st=fresh(c);
+  store.cases[store.cur]=st;
+  sel=Math.max(0,st.pos.findIndex((v,p)=>v<0&&p<c.n-1));
+  history=[]; hint=null; message=null; cursor=-1; followGuide();
+  screen='game'; $('home').hidden=true; $('top').hidden=false; $('game').hidden=false;
+  buildBoard(); render(); save(); window.scrollTo(0,0);
+}
+
+function openTutorial(){
+  if($('dlg').open) $('dlg').close();
+  c=TUTORIAL; st=fresh(c); sel=0; mode='place'; history=[]; hint=null; message=null; cursor=-1; followGuide();
+  screen='game'; $('home').hidden=true; $('top').hidden=false; $('game').hidden=false;
+  buildBoard(); render(); window.scrollTo(0,0);
+}
+
+// ---------- board ----------
+let cells=[];
+function buildBoard(){
+  const n=c.n, b=$('board');
+  document.querySelector('.boardcol').style.setProperty('--n',n);
+  $('colnums').innerHTML=$('rownums').innerHTML=Array.from({length:n},(_,i)=>`<span>${i+1}</span>`).join('');
+  b.innerHTML=''; cells=[];
+  const room=c.rooms, obj=c.objects;
+  for(let i=0;i<n*n;i++){
+    const r=Math.floor(i/n), k=i%n, el=document.createElement('button');
+    el.className='cell'; el.dataset.i=i; el.tabIndex=-1;
+    if(room[i]<0){ el.classList.add('void'); el.disabled=true; b.appendChild(el); cells.push(el); continue; }
+    el.style.background=`var(--r${room[i]%7})`;
+    const same=(dr,dk)=>{const y=r+dr,x=k+dk;return y>=0&&x>=0&&y<n&&x<n&&room[y*n+x]===room[i];};
+    const j={t:same(-1,0)&&obj[i-n]===obj[i],b:same(1,0)&&obj[i+n]===obj[i],l:same(0,-1)&&obj[i-1]===obj[i],r:same(0,1)&&obj[i+1]===obj[i]};
+    const w=[same(-1,0)?0:2,same(0,1)?0:2,same(1,0)?0:2,same(0,-1)?0:2];
+    let html=(obj[i]?objSvg(obj[i],j):'')+`<span class="walls" style="border-width:${w.map(v=>v+'px').join(' ')}"></span>`;
+    for(const [cell,side] of c.windows) if(cell===i) html+=`<span class="win ${side}"></span>`;
+    el.dataset.base=html;
+    b.appendChild(el); cells.push(el);
+  }
+  // one label per room, on the longest run of its lowest row
+  c.roomNames.forEach((name,id)=>{
+    let best=null;
+    for(let r=n-1;r>=0&&!best;r--){
+      let run=0;
+      for(let k=0;k<=n;k++){
+        if(k<n&&room[r*n+k]===id) run++;
+        else { if(run&&(!best||run>best.len)) best={r,k:k-run,len:run}; run=0; }
+      }
+    }
+    if(!best) return;
+    const s=document.createElement('span'); s.className='roomlabel'; s.textContent=name;
+    s.style.left=((best.k+best.len/2)/n*100)+'%'; s.style.top=((best.r+1)/n*100-.4)+'%';
+    b.appendChild(s);
+  });
+  // keep wide labels inside the plan
+  requestAnimationFrame(()=>{
+    const br=b.getBoundingClientRect();
+    b.querySelectorAll('.roomlabel').forEach(s=>{
+      const r=s.getBoundingClientRect();
+      const dx=r.left<br.left?br.left-r.left+2:r.right>br.right?br.right-r.right-2:0;
+      if(dx) s.style.marginLeft=dx+'px';
+    });
+  });
+  const used=[...new Set(obj.filter(Boolean))];
+  const item=(o)=>`<span>${objSvg(o)}${OBJ[o]}</span>`;
+  const can=used.filter(o=>E.SEATS[o]), no=used.filter(o=>!E.SEATS[o]);
+  $('legend').innerHTML=(can.length?`<div class="grp"><b>Can stand on</b>${can.map(item).join('')}</div>`:'')+(no.length?`<div class="grp"><b>Blocked</b>${no.map(item).join('')}</div>`:'');
+}
+
+const allPlaced=()=>st.pos.slice(0,-1).every(v=>v>=0);
+const wrongOnes=()=>st.pos.map((v,p)=>v>=0&&p<c.n-1&&v!==c.solution[p]?p:-1).filter(p=>p>=0);
+const at=i=>st.pos.indexOf(i);
+const where=i=>'row '+(Math.floor(i/c.n)+1)+', column '+(i%c.n+1);
+const letter=p=>p===c.n-1?'V':c.people[p].name[0];
+
+let showWrong=false;
+function render(){
+  const n=c.n, V=n-1;
+  $('title').textContent=c.tutorial?c.title:(store.cur+1)+'. '+c.title;
+  document.querySelector('.casehead .meta').hidden=!!c.tutorial;
+  $('tools').hidden=!!c.tutorial;
+  $('story').textContent=tell(c,c.story);
+  const placedCells=st.pos.filter(v=>v>=0);
+  const scene=st.done?c.rooms[c.solution[V]]:-9;
+  const guide=guideStep();
+  $('newclue').hidden=!c.intro;
+  $('newclue').innerHTML=c.intro?`<strong>New in this case.</strong> ${c.intro}`:'';
+  cells.forEach((el,i)=>{
+    if(c.rooms[i]<0) return;
+    const p=at(i);
+    let html=el.dataset.base;
+    if(p>=0){
+      const clash=placedCells.some(j=>j!==i&&E.clash(n,i,j));
+      const wrong=showWrong&&p<V&&c.solution[p]!==i;
+      html+=`<span class="who${clash?' clash':''}${wrong?' wrong':''}">${face(c.people[p],p===V)}<b>${letter(p)}</b></span>`;
+    } else if(st.crosses[i]){
+      html+=`<svg class="x" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke-width="1.800" fill="none"/></svg>`;
+    } else if(st.notes[i]&&st.notes[i].length){
+      html+=`<span class="notes">${st.notes[i].map(q=>`<span>${letter(q)}</span>`).join('')}</span>`;
+    }
+    el.innerHTML=html;
+    el.classList.toggle('lined',p<0&&placedCells.some(j=>E.clash(n,i,j)));
+    el.classList.toggle('hint',(!!hint&&hint.cells.includes(i))||(!!guide&&guide.cell===i));
+    el.classList.toggle('fits',!!guide&&guide.fits.includes(i)&&p<0);
+    el.classList.toggle('scene',c.rooms[i]===scene);
+    el.classList.toggle('cursor',i===cursor);
+    const what=c.objects[i]?', '+OBJ[c.objects[i]]:'';
+    el.setAttribute('aria-label',where(i)+', '+c.roomNames[c.rooms[i]]+what+(p>=0?', '+c.people[p].name:st.crosses[i]?', crossed out':''));
+  });
+  $('suspects').innerHTML=c.people.map((p,k)=>{
+    if(k===V) return `<li><div class="card victim"><span class="face">${face(p,true)}</span><span><strong>${p.name}</strong><span class="clue">The victim. Takes the square that’s left over, alone with the killer.</span></span></div></li>`;
+    const v=st.pos[k];
+    return `<li><button class="card${v>=0?' placed':''}" data-p="${k}" aria-pressed="${sel===k}"><span class="face">${face(p)}</span><span><strong>${p.name}</strong>${v>=0?`<span class="where">${where(v)}</span>`:''}<span class="clue">${clueText(c,k)}</span></span></button></li>`;
+  }).join('');
+  $('picker').innerHTML=c.people.slice(0,V).map((p,k)=>`<button data-p="${k}" aria-pressed="${sel===k}" class="${st.pos[k]>=0?'placed':''}" aria-label="${p.name}">${face(p)}<b>${letter(k)}</b></button>`).join('');
+  $('picked').innerHTML=sel>=0&&sel<V?`<strong>${c.people[sel].name}.</strong> ${clueText(c,sel)}`:'';
+  $('globals').innerHTML=c.globals.map(g=>`<li>${globalText(g)}</li>`).join('');
+  $('globals').hidden=!c.globals.length;
+  ['Place','Cross','Note'].forEach(m=>$('m'+m).setAttribute('aria-pressed',mode===m.toLowerCase()));
+  $('btnUndo').disabled=!history.length||st.done;
+  $('btnHint').disabled=st.done||guiding();
+  renderSay(guide); renderClock();
+}
+
+function renderSay(guide){
+  const box=$('say');
+  let cls='say', text='', btns=[];
+  if(st.done){
+    text=`<strong>Case closed.</strong> ${c.people[killerOf(c)].name} did it. ${tell(c,c.ending)}`;
+    btns=c.tutorial?[['first','Start case 1','primary'],['home','Home','']]:[['next','Next case','primary'],['again','Play again','']];
+    if(!c.tutorial) text=`<span class="stars">${stars(st.best)}</span> `+text;
+  } else if(guide){
+    cls+=' coach'; text=(message?message+' ':'')+guideText(guide); btns=c.tutorial?[['home','Leave','']]:[['skipguide','Skip guide','']];
+  } else if(hint){
+    cls+=' hintbox'; text=hint.text;
+    btns=hint.place?[['doplace','Place '+c.people[hint.place[0]].name,'primary'],['dismiss','Close','']]:hint.fix?[['fix','Remove '+c.people[hint.p].name,'primary'],['dismiss','Close','']]:[['hint','Next step','primary'],['dismiss','Close','']];
+  } else if(allPlaced()){
+    const w=wrongOnes();
+    if(w.length){ cls+=' err'; text=`Everyone is placed, but ${w.length===1?'1 person is':w.length+' people are'} in the wrong square.`; btns=[['showwrong',showWrong?'Hide them':'Show which','']]; }
+    else { text=`Everyone is in the right square, and ${c.people[c.n-1].name} takes the one left over.`+(c.tutorial?' One row and one column were still free. The other person in that room is the killer.':guiding()?' The other person in that room is the killer.':''); btns=[['accuse','Name the killer','primary']]; }
+  } else if(message){ text=message; }
+  if(!text){ box.innerHTML=''; return; }
+  box.innerHTML=`<div class="${cls}"><p>${text}</p>${btns.map(([a,l,k])=>`<button class="btn ${k}" data-act="${a}">${l}</button>`).join('')}</div>`;
+}
+
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function renderClock(){ $('clock').textContent=fmt(st.time); }
+setInterval(()=>{ if(screen==='game'&&!st.done&&!document.hidden&&!$('dlg').open){ st.time++; renderClock(); if(st.time%5===0) save(); } },1000);
+
+// ---------- moves ----------
+function snap(){ history.push(JSON.stringify([st.pos,st.crosses,st.notes])); if(history.length>300) history.shift(); }
+function syncVictim(){
+  // the victim appears once every suspect is where they belong
+  const V=c.n-1;
+  st.pos[V]=allPlaced()&&!wrongOnes().length?c.solution[V]:-1;
+}
+function after(){ showWrong=false; hint=null; message=null; syncVictim(); save(); followGuide(); render(); }
+function followGuide(){ const g=guideStep(); if(g) sel=g.p; }
+function tap(i, how){
+  if(st.done||c.rooms[i]<0) return;
+  const m=how||mode, p=at(i);
+  if(p===c.n-1) return;
+  if(p>=0){ snap(); st.pos[p]=-1; sel=p; return after(); }
+  if(E.BLOCKING[c.objects[i]]){ hint=null; message=`Nobody can stand on a ${OBJ[c.objects[i]]}.`; return render(); }
+  if(m==='cross'){ snap(); if(st.crosses[i]) delete st.crosses[i]; else st.crosses[i]=1; return after(); }
+  if(sel<0) return;
+  const g=m==='place'?guideStep():null;
+  if(g&&(sel!==g.p||i!==g.cell)){ sel=g.p; message='That isn’t the marked square.'; return render(); }
+  if(m==='note'){
+    snap(); const list=st.notes[i]||[], k=list.indexOf(sel);
+    if(k>=0) list.splice(k,1); else list.push(sel);
+    st.notes[i]=list; delete st.crosses[i]; return after();
+  }
+  place(sel,i);
+}
+function place(p,i){
+  snap();
+  st.pos[p]=i; delete st.crosses[i]; delete st.notes[i];
+  for(const k in st.notes) st.notes[k]=st.notes[k].filter(q=>q!==p);
+  const next=[...Array(c.n-1).keys()].map(k=>(p+1+k)%(c.n-1)).find(k=>st.pos[k]<0);
+  sel=next===undefined?p:next;
+  after();
+}
+
+// ---------- hints ----------
+let solverCache={};
+function solverFor(i){
+  if(!solverCache[i]){ const K=E.compile(CASES[i]); solverCache[i]={K,ded:E.deducer(K)}; }
+  return solverCache[i];
+}
+const names=a=>a.map(p=>p===c.n-1?c.people[p].name+', the victim,':c.people[p].name);
+const join=a=>(a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]).replace(/,$/,'').replace(/,(?=,| and)/g,'');
+function explain(s){
+  const who=names(s.who), line=a=>a?'column':'row';
+  const hit=[...new Set(s.drop.map(d=>d[0]))];
+  const lines=m=>{const l=[];for(let k=0;k<c.n;k++) if(m&(1<<k)) l.push(k+1);return (l.length>1?'s ':' ')+join(l.map(String));};
+  switch(s.kind){
+    case 'lineOne': return `${line(s.axis)==='row'?'Row':'Column'} ${s.line+1} can only be filled by ${who[0].replace(/,$/,'')}. Cross off every other square for ${c.people[s.who[0]].name}.`;
+    case 'room':
+      if(s.g.t==='victim') return `The victim is alone with exactly one person, the killer. That rules the marked squares out for ${join(names(hit))}.`;
+      if(s.g.t==='countOn') return `“${globalText(s.g)}” That count is already met, so the marked squares are out for ${join(names(hit))}.`;
+      return `${who[0]}: “${clueText(c,s.who[0])}” So ${join(names(hit))} can't be in the marked squares.`;
+    case 'link': return `Compare the clues for ${c.people[s.who[0]].name} and ${c.people[s.who[1]].name}. If ${c.people[s.who[0]].name} took a marked square, ${c.people[s.who[1]].name} would have nowhere to go.`;
+    case 'locked': return `${join(who)} must use ${line(s.axis)}${lines(s.mask)}. Nobody else can be there.`;
+    case 'lockedLines': return `${s.axis?'Column':'Row'}${lines(s.mask)} can only be filled by ${join(who)}. They can't be anywhere else.`;
+    case 'blocks': return `If ${who[0]} stood in ${where(s.drop[0][1])}, ${who[1]} would have no square left.`;
+    case 'whatif': return `Try ${who[0]} in ${where(s.drop[0][1])} and follow it through. It leads to a dead end, so cross it off for ${who[0]}.`;
+  }
+  return '';
+}
+function giveHint(){
+  if(st.done) return;
+  const w=wrongOnes();
+  st.hints++;
+  if(w.length){
+    const p=w[0];
+    hint={text:`${c.people[p].name} isn't where the evidence puts them. Take another look at ${where(st.pos[p])}.`,cells:[st.pos[p]],fix:true,p};
+    return render();
+  }
+  const {K,ded}=solverFor(store.cur), V=c.n-1;
+  for(let guard=0;guard<400;guard++){
+    const D=K.dom.map((d,p)=>{
+      if(st.pos[p]>=0&&p<V) return [st.pos[p]];
+      const gone=st.elim[p]||[];
+      return d.filter(i=>!gone.includes(i));
+    });
+    const placed=st.pos.map((v,p)=>v>=0&&p<V?1:0);
+    placed[V]=1; // the victim is revealed, never placed
+    const s=ded.step(D,placed);
+    if(!s) break;
+    if(s.place){
+      const [p,i]=s.place;
+      hint={text:`Only one square is left for ${c.people[p].name}: ${where(i)}.`,cells:[i],place:[p,i]};
+      save(); return render();
+    }
+    for(const [p,i] of s.drop){ (st.elim[p]=st.elim[p]||[]).push(i); }
+    if(s.kind==='lines') continue; // obvious from the shading on the board
+    hint={text:explain(s),cells:[...new Set(s.drop.map(d=>d[1]))]};
+    save(); return render();
+  }
+  hint=null; message='Every suspect you can place is already placed.'; render();
+}
+
+// ---------- guided first case ----------
+const guiding=()=>!st.done&&(!!c.tutorial||(store.cur===0&&!store.guideOff));
+// the next person the evidence pins down, and why
+function guideStep(){
+  if(!guiding()||allPlaced()||wrongOnes().length) return null;
+  if(c.tutorial) return c.steps.find(s=>st.pos[s.p]<0)||null;
+  const {K,ded}=solverFor(0), V=c.n-1;
+  const D=K.dom.map((d,p)=>p<V&&st.pos[p]>=0?[st.pos[p]]:d.slice());
+  const placed=st.pos.map((v,p)=>v>=0&&p<V?1:0); placed[V]=1;
+  for(let g=0;g<200;g++){
+    const s=ded.step(D,placed);
+    if(!s) return null;
+    if(s.place){
+      const [p,cell]=s.place, taken=st.pos.filter((v,q)=>v>=0&&q<V);
+      return {p,cell,fits:K.dom[p],open:K.dom[p].filter(i=>!taken.some(j=>E.clash(c.n,i,j)))};
+    }
+    ded.apply(D,placed,s);
+  }
+  return null;
+}
+function guideText(g){
+  if(g.text) return g.text;
+  const name=c.people[g.p].name, done=st.pos.filter(v=>v>=0).length;
+  const start=done===0?'Start with the clue that leaves the least doubt. ':done===1?'Nobody else can use that row or column now, so both are shaded. ':'';
+  let why;
+  if(g.fits.length===1) why='Only one square fits it.';
+  else if(g.open.length===1) why=`${g.fits.length} squares fit it (dashed), but only one is in a free row and column.`;
+  else why='Of the squares that fit (dashed), only the marked one still leaves room for everyone else.';
+  return `${start}<strong>${name}:</strong> “${clueText(c,g.p)}” ${why} Tap the marked square.`;
+}
+
+// ---------- home ----------
+const TIERS=['Rookie','Constable','Inspector','Chief','Grandmaster'];
+let screen='home';
+const touched=s=>!!s&&(s.solved||s.done||s.hints>0||s.pos.some(v=>v>=0)||Object.keys(s.crosses).length>0||Object.keys(s.notes).length>0);
+const hasProgress=()=>store.cur>0||Object.values(store.cases).some(touched);
+// the case Continue opens: the current one, or the next unsolved after a finished one
+function resumeAt(){
+  const s=store.cases[store.cur];
+  if(!s||!s.done) return store.cur;
+  for(let k=1;k<CASES.length;k++){ const i=(store.cur+k)%CASES.length; if(!(store.cases[i]&&store.cases[i].solved)) return i; }
+  return store.cur;
+}
+// the floor plan in miniature
+function mini(q){
+  const n=q.n, u=10;
+  let fill='', walls='';
+  for(let i=0;i<n*n;i++){
+    const r=q.rooms[i]; if(r<0) continue;
+    const y=Math.floor(i/n), x=i%n;
+    fill+=`<rect x="${x*u}" y="${y*u}" width="${u}" height="${u}" fill="var(--r${r%7})"/>`;
+    const same=(dy,dx)=>{const b=y+dy,a=x+dx;return a>=0&&b>=0&&a<n&&b<n&&q.rooms[b*n+a]===r;};
+    if(!same(-1,0)) walls+=`M${x*u} ${y*u}h${u}`;
+    if(!same(1,0)) walls+=`M${x*u} ${(y+1)*u}h${u}`;
+    if(!same(0,-1)) walls+=`M${x*u} ${y*u}v${u}`;
+    if(!same(0,1)) walls+=`M${(x+1)*u} ${y*u}v${u}`;
+  }
+  return `<svg viewBox="-1 -1 ${n*u+2} ${n*u+2}" aria-hidden="true">${fill}<path d="${walls}" stroke="var(--wall)" stroke-width="1.6" stroke-linecap="square" fill="none"/></svg>`;
+}
+function home(confirming){
+  screen='home'; save();
+  $('game').hidden=true; $('top').hidden=true; $('home').hidden=false;
+  const going=hasProgress(), i=going?resumeAt():0, q=CASES[i];
+  const solved=Object.values(store.cases).filter(s=>s.solved).length;
+  $('home').innerHTML=`<h1><i aria-hidden="true"></i>Last Square</h1>
+  <p class="premise">Eighty murder cases. Work out where everyone stood and name the killer.</p>
+  <div class="resume">${mini(q)}<div>
+    <small>Case ${i+1} of ${CASES.length}, ${TIERS[Math.floor(i/16)]}</small>
+    <strong>${q.title}</strong>
+    ${going?'<button class="btn primary" data-act="continue">Continue</button>'
+      :store.learned?'<button class="btn primary" data-act="new">New game</button>'
+      :'<button class="btn primary" data-act="tutorial">Play the tutorial</button> <button class="btn" data-act="new">New game</button>'}
+  </div></div>
+  ${confirming?`<div class="confirm" role="alert"><p>Starting a new game erases your progress, including ${plural(solved,'solved case')}.</p>
+    <button class="btn primary" data-act="erase">Erase and start over</button> <button class="btn" data-act="keep">Keep my progress</button></div>`
+  :`<div class="menu">${going?'<button class="btn" data-act="new">New game</button>':''}<button class="btn" data-act="list">All cases</button><button class="btn" data-act="rules">How to play</button>${going||store.learned?'<button class="btn" data-act="tutorial">Tutorial</button>':''}</div>`}
+  <ul class="ladder">${TIERS.map((t,k)=>{
+    let pips='', done=0;
+    for(let j=k*16;j<k*16+16;j++){ const on=!!(store.cases[j]&&store.cases[j].solved); if(on) done++; pips+=`<i class="${on?'on':''}"></i>`; }
+    const n=CASES[k*16].n;
+    return `<li><b>${t}</b><em>${n} × ${n}</em><span class="pips">${pips}</span><span>${done}/16</span></li>`;
+  }).join('')}</ul>
+  <p class="total"><span class="stars">★</span> ${Object.values(store.cases).reduce((a,s)=>a+(s.best||0),0)} of ${CASES.length*3} stars</p>`;
+  window.scrollTo(0,0);
+}
+function newGame(){ store={cur:0,cases:{},learned:store.learned,guideOff:store.learned}; openCase(0); }
+
+// ---------- dialogs ----------
+function show(html){ $('dlgBody').innerHTML=html; const d=$('dlg'); if(!d.open) d.showModal(); d.scrollTop=0; }
+const head=t=>`<header><h2>${t}</h2><button class="btn" data-act="close">Close</button></header>`;
+function caseList(){
+  let html=head(`Cases, ${Object.values(store.cases).filter(s=>s.solved).length} of ${CASES.length} solved`);
+  TIERS.forEach((t,k)=>{
+    const from=k*16, n=CASES[from].n;
+    html+=`<h3><span>${t}</span><span>${n} × ${n}</span></h3><div class="caselist">`;
+    for(let i=from;i<from+16;i++){
+      const s=store.cases[i];
+      const cls=s&&s.solved?'done':s&&s.pos.some(v=>v>=0)?'started':'';
+      html+=`<button class="${cls}" data-case="${i}" aria-current="${i===store.cur}" title="${CASES[i].title}">${i+1}${s&&s.best?`<small aria-label="${s.best} of 3 stars">${'★'.repeat(s.best)}</small>`:''}</button>`;
+    }
+    html+='</div>';
+  });
+  show(html);
+}
+// small diagrams for the rules page
+function diagram(kind){
+  const u=24, cell=(x,y,f)=>`<rect x="${x*u}" y="${y*u}" width="${u}" height="${u}" fill="${f}" stroke="var(--line)"/>`;
+  const dot=(x,y,t,f)=>`<circle cx="${x*u+12}" cy="${y*u+12}" r="9" fill="${f}"/><text x="${x*u+12}" y="${y*u+16}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--paper)">${t}</text>`;
+  let g='';
+  for(let y=0;y<4;y++) for(let x=0;x<4;x++) g+=cell(x,y,kind==='room'||kind==='killer'?(x<2?'var(--r1)':'var(--r2)'):'var(--r0)');
+  if(kind==='lines') g+=`<rect x="0" y="24" width="96" height="24" fill="var(--ink)" opacity=".18"/><rect x="24" y="0" width="24" height="96" fill="var(--ink)" opacity=".18"/>`+dot(1,1,'A','var(--accent)');
+  if(kind==='victim') g+=dot(0,0,'A','var(--ink)')+dot(2,1,'B','var(--ink)')+dot(3,2,'C','var(--ink)')+dot(1,3,'V','var(--accent)');
+  if(kind==='room') g+=dot(0,0,'A','var(--ink)')+dot(1,2,'C','var(--ink)');
+  if(kind==='killer') g+=dot(0,0,'A','var(--muted)')+dot(1,2,'C','var(--muted)')+dot(2,1,'B','var(--accent)')+dot(3,3,'V','var(--ink)');
+  if(kind==='killer'||kind==='room') g+=`<path d="M48 0V96" stroke="var(--wall)" stroke-width="3"/>`;
+  return `<svg viewBox="-2 -2 100 100" aria-hidden="true">${g}<rect width="96" height="96" fill="none" stroke="var(--wall)" stroke-width="3"/></svg>`;
+}
+const icons=list=>`<span class="icons">${list.map(o=>`<span title="${OBJ[o]}">${objSvg(o)}</span>`).join('')}</span>`;
+function help(){
+  show(head('How to play')+`
+  <p>Somebody has been killed. Work out where every suspect stood on the floor plan, and you will know who did it.</p>
+  <ul class="rules">
+    <li>${diagram('lines')}<div><b>One person per row and per column</b>Once you place someone, their row and column are shaded and nobody else can go there.</div></li>
+    <li><div class="icons">${['chair','bed','rug'].map(o=>objSvg(o)).join('')}</div><div><b>People can stand on open floor, chairs, beds and rugs</b>Tables, plants, TVs, shelves and crates block the square.<br>${icons(['table','plant','tv','shelf','crate'])}</div></li>
+    <li>${diagram('room')}<div><b>Every clue is true</b>Thick walls mark the rooms. A clue about a room, or about being next to something, stays inside those walls.</div></li>
+    <li>${diagram('victim')}<div><b>The victim takes the square left over</b>The victim has no clue. When every suspect is right, one row and one column are still free.</div></li>
+    <li>${diagram('killer')}<div><b>The killer is alone with the victim</b>Exactly one suspect shares the victim’s room. Name them to close the case.</div></li>
+  </ul>
+  <h3><span>Words in the clues</span></h3>
+  <dl>
+    <dt>next to</dt><dd>Directly up, down, left or right, in the same room.</dd>
+    <dt>higher, lower row</dt><dd>Nearer the top or bottom of the plan, in any room.</dd>
+    <dt>left, right of</dt><dd>Any column on that side, in any room.</dd>
+    <dt>north-west</dt><dd>A higher row and further left. The other directions work the same way.</dd>
+    <dt>alone</dt><dd>Nobody else in the room, not even the victim.</dd>
+    <dt>corner</dt><dd>A square where two walls meet.</dd>
+    <dt>window</dt><dd>The blue marks on the outer wall.</dd>
+    <dt>the only</dt><dd>Nobody else did it, the victim included.</dd>
+  </dl>
+  <h3><span>How to solve one</span></h3>
+  <ol>
+    <li>Start with the clue that fits the fewest squares.</li>
+    <li>After each placement, check which other clues now have only one square left.</li>
+    <li>Cross out squares you have ruled out, and pencil initials where someone might be.</li>
+    <li>If you get stuck, a hint explains the next deduction, and no case ever needs a guess.</li>
+  </ol>
+  <h3><span>Stars</span></h3>
+  <p><span class="stars">★★★</span> No hints, and the right name first time. A hint or a wrong name costs a star.</p>
+  <h3><span>Keyboard</span></h3>
+  <dl>
+    <dt>letter</dt><dd>Pick the suspect with that initial.</dd>
+    <dt>arrows, Enter</dt><dd>Move around the plan and act.</dd>
+    <dt>1, 2, 3</dt><dd>Place, cross out, pencil.</dd>
+    <dt>right-click</dt><dd>Cross out a square.</dd>
+    <dt>Ctrl Z</dt><dd>Undo.</dd>
+  </dl>
+  <p><button class="btn primary" data-act="tutorial">Play the tutorial</button></p>`);
+}
+function accuse(){
+  show(head('Who killed '+c.people[c.n-1].name+'?')+`<p id="verdict">Pick the person who was alone with the victim.</p><div class="accuse">${c.people.slice(0,-1).map((p,k)=>`<button data-accuse="${k}">${face(p)}${p.name}</button>`).join('')}</div>`);
+}
+function verdict(btn){
+  const k=+btn.dataset.accuse, room=c.rooms[c.solution[c.n-1]];
+  if(c.rooms[c.solution[k]]!==room){
+    btn.disabled=true; st.wrong=(st.wrong||0)+1; save();
+    $('verdict').textContent=`${c.people[k].name} was ${inRoom(c,c.rooms[c.solution[k]])}. ${c.people[c.n-1].name} wasn’t. Try again.`;
+    return;
+  }
+  st.done=true; st.solved=1; hint=null;
+  if(c.tutorial){
+    store.learned=true; store.guideOff=true; save(); render();
+    return show(head('Practice case')+`<p><span class="stamp">Case closed</span></p><p><strong>${c.people[k].name}</strong> did it, ${inRoom(c,room)}.</p><p class="ending">${c.ending}</p><p><button class="btn primary" data-act="first">Start case 1</button> <button class="btn" data-act="home">Home</button></p>`);
+  }
+  const got=rate(), why=got===3?'No hints, and the right name first time.':[st.hints?plural(st.hints,'hint'):'',st.wrong?plural(st.wrong,'wrong name'):''].filter(Boolean).join(' and ')+'.';
+  st.best=Math.max(st.best||0,got); save(); render();
+  show(head(c.title)+`<p><span class="stamp">Case closed</span></p><span class="stars big" aria-label="${got} of 3 stars">${stars(got)}</span><p>${why} Time ${fmt(st.time)}.</p><p><strong>${c.people[k].name}</strong> did it, ${inRoom(c,room)}.</p><p class="ending">${tell(c,c.ending)}</p><p><button class="btn primary" data-act="next">Next case</button></p>`);
+}
+// three stars: no hints and the right name first time
+const rate=()=>Math.max(1,3-(st.hints>0)-(st.hints>3)-(st.wrong>0));
+const stars=k=>'★'.repeat(k||0)+'☆'.repeat(3-(k||0));
+
+// ---------- events ----------
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('button'); if(!t) return;
+  if(t.classList.contains('cell')){ cursor=-1; return tap(+t.dataset.i); }
+  if(t.dataset.p!==undefined){ sel=+t.dataset.p; message=null; return render(); }
+  if(t.dataset.case!==undefined){ $('dlg').close(); return openCase(+t.dataset.case); }
+  if(t.dataset.accuse!==undefined) return verdict(t);
+  const a=t.dataset.act;
+  if(a==='close') $('dlg').close();
+  if(a==='home'){ if($('dlg').open) $('dlg').close(); home(); }
+  if(a==='continue') openCase(resumeAt());
+  if(a==='new'){ if(hasProgress()) home(true); else newGame(); }
+  if(a==='erase') newGame();
+  if(a==='keep') home();
+  if(a==='list') caseList();
+  if(a==='rules') help();
+  if(a==='tutorial') openTutorial();
+  if(a==='first'){ if($('dlg').open) $('dlg').close(); openCase(0); }
+  if(a==='next'){ if($('dlg').open) $('dlg').close(); openCase(store.cur+1); }
+  if(a==='again'){ store.cases[store.cur]=Object.assign(fresh(c),{solved:1,best:st.best}); openCase(store.cur); }
+  if(a==='accuse') accuse();
+  if(a==='showwrong'){ if(!showWrong) st.hints++; showWrong=!showWrong; save(); render(); }
+  if(a==='hint') giveHint();
+  if(a==='dismiss'){ hint=null; render(); }
+  if(a==='skipguide'){ store.guideOff=true; message=null; save(); render(); }
+  if(a==='doplace') place(hint.place[0],hint.place[1]);
+  if(a==='fix'){ snap(); st.pos[hint.p]=-1; sel=hint.p; after(); }
+});
+$('board').addEventListener('contextmenu',ev=>{
+  const t=ev.target.closest('.cell'); if(!t) return;
+  ev.preventDefault(); if(at(+t.dataset.i)<0) tap(+t.dataset.i,'cross');
+});
+$('btnCases').onclick=caseList;
+$('btnHelp').onclick=help;
+$('btnPrev').onclick=()=>openCase(store.cur-1);
+$('btnNext').onclick=()=>openCase(store.cur+1);
+$('mPlace').onclick=()=>{mode='place';render();};
+$('mCross').onclick=()=>{mode='cross';render();};
+$('mNote').onclick=()=>{mode='note';render();};
+$('btnHint').onclick=giveHint;
+$('btnUndo').onclick=()=>{ if(!history.length||st.done) return; const [p,x,n]=JSON.parse(history.pop()); st.pos=p; st.crosses=x; st.notes=n; after(); };
+$('btnClear').onclick=()=>{ if(st.done) return; snap(); st.pos=Array(c.n).fill(-1); st.crosses={}; st.notes={}; st.elim={}; sel=0; after(); message='Board cleared. Undo brings it back.'; render(); };
+document.addEventListener('keydown',ev=>{
+  if($('dlg').open||screen!=='game') return;
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='z'){ ev.preventDefault(); return $('btnUndo').onclick(); }
+  if(ev.ctrlKey||ev.metaKey||ev.altKey) return;
+  const arrows={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
+  if(arrows[ev.key]){
+    ev.preventDefault(); const n=c.n;
+    if(cursor<0) cursor=c.rooms.findIndex(r=>r>=0);
+    else { let y=Math.floor(cursor/n),x=cursor%n; do{ y+=arrows[ev.key][0]; x+=arrows[ev.key][1]; }while(y>=0&&x>=0&&y<n&&x<n&&c.rooms[y*n+x]<0); if(y>=0&&x>=0&&y<n&&x<n) cursor=y*n+x; }
+    cells[cursor].focus({preventScroll:true}); return render();
+  }
+  if(cursor>=0&&(ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); return tap(cursor); }
+  if(ev.key==='1'){mode='place';return render();}
+  if(ev.key==='2'){mode='cross';return render();}
+  if(ev.key==='3'){mode='note';return render();}
+  const k=c.people.slice(0,-1).findIndex(p=>p.name[0].toLowerCase()===ev.key.toLowerCase());
+  if(k>=0){ sel=k; render(); }
+});
+window.addEventListener('pagehide',save);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) save(); });
+
+function start(hot){
+  try{ load(JSON.parse(localStorage.getItem(KEY))); }catch(e){}
+  if(hot&&hot.cases) load(hot);
+  if(hot&&hot.screen==='game') openCase(store.cur); else home();
+}
+window.claude?.hot?.snapshot?.(()=>Object.assign({screen},store));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+})();
+</script>
+</body>
+</html>
