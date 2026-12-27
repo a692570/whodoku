@@ -24,23 +24,7 @@ out.forEach((c, i) => { c.sig = c.solution.join('.') + ':' + c.rooms.reduce((h, 
 // ---------- copy: stories, room names, new-clue notes ----------
 const STORIES = require('./stories.js');
 const RENAME = { Jeweller: "Jeweller's", Tobacconist: "Tobacconist's", Hatter: "Hatter's", Bookseller: 'Bookshop', Props: 'Props room', 'Make-up': 'Make-up room', 'Judges room': "Judges' room", 'Grooms room': "Grooms' room", 'Stewards room': "Stewards' room" };
-const NOTES = {
-  2: '“Next to” means directly up, down, left or right of something, in the same room.',
-  4: '“At a window” means a square beside one of the blue marks on an outer wall.',
-  5: 'A corner is where two walls meet. “Not touching any wall” means all four sides are open to the same room.',
-  6: '“Not next to” means none of the squares up, down, left or right holds it, within the same room.',
-  7: 'Some clues now compare two people by row or column. The two can be in different rooms.',
-  9: 'Some clues now give an exact distance. “Exactly 2 rows above” counts rows only, so the column can be anything.',
-  11: 'Some clues are about company. “Alone” means nobody else was in the room, not even the victim.',
-  13: '“In the same row and room” counts an object only inside that room. Two rooms joined by “or” means either one.',
-  15: '“The only person” means nobody else did it, the victim included.',
-  17: 'The clues under the suspect list apply to everyone.',
-  19: 'Some clues under the suspect list are head counts, and they include the victim.',
-  21: 'Some clues depend on glasses, hats and beards. Check the portraits, the victim’s too.',
-  23: '“Exactly 2 other people” means three were in that room. The victim counts.',
-  25: 'An empty room had nobody in it, not even the victim.',
-  27: '“North-west” means in a higher row and further left. The other directions work the same way.',
-};
+const NOTES = {"2": "When a clue says “next to”, it means right above, below or beside something, in the same room.", "4": "“At a window” means you’re right by one of the blue marks on an outside wall.", "5": "A corner is where two walls meet. “Wasn’t touching any wall” means there’s open floor on all four sides.", "6": "“Wasn’t next to” means that thing isn’t right above, below or beside them.", "7": "Some clues now compare two people, like who was in a higher row. They can be in different rooms.", "9": "Now you’ll get exact distances. “Exactly 2 rows above” is only about rows, so the column could be anything.", "11": "Some clues are about company. “Alone” means there was nobody else in the room, not even the victim.", "13": "“Same row” clues only count inside the same room. If a clue names two rooms with “or”, either one works.", "15": "“The only person” means nobody else was doing that, the victim included.", "17": "Have a look under the suspect list. Those clues are about the whole case.", "19": "Some clues under the list count heads, and the victim counts too.", "21": "Glasses, hats and beards matter now, so take a good look at the faces, including the victim’s.", "23": "“Exactly 2 other people” means there were three in that room. The victim counts.", "25": "An empty room has nobody in it at all, not even the victim.", "27": "“North-west” means higher up and further left. The other compass directions work the same way."};
 out.forEach((c, i) => {
   [c.story, c.ending] = STORIES[i];
   delete c.blurb;
